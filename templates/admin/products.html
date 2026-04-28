@@ -1,0 +1,296 @@
+{% extends "admin/base.html" %}
+{% block title %}Products — Admin{% endblock %}
+{% block page_title %}Products{% endblock %}
+
+{% block content %}
+
+<div class="products-toolbar">
+  <p class="page-note" style="margin:0">
+    <i class="fa-solid fa-circle-info"></i>
+    Original 4 products are fixed — you can only edit their details.
+    Extra products are fully manageable.
+  </p>
+  <button class="btn btn-primary" onclick="openAddModal()">
+    <i class="fa-solid fa-plus"></i> Add Product
+  </button>
+</div>
+
+<!-- ORIGINAL 4 -->
+<div class="section-label"><i class="fa-solid fa-lock"></i> Original Products</div>
+<div class="products-admin-grid">
+  {% for p in products if p.hardcoded %}
+  <div class="product-admin-card {% if not p.visible %}hidden-product{% endif %}">
+    <div class="product-admin-img">
+      <img src="{{ url_for('static', filename=p.image) }}" alt="{{ p.name }}"
+           onerror="this.src='https://placehold.co/300x300/f2ede6/c8956c?text=No+Image'" />
+      <div class="product-visibility-badge {% if p.visible %}visible{% else %}hidden{% endif %}">
+        {{ "Visible" if p.visible else "Hidden" }}
+      </div>
+    </div>
+    <div class="product-admin-info">
+      <strong>{{ p.name }}</strong>
+      <span class="product-tagline">{{ p.tagline }}</span>
+      <div class="product-admin-price">
+        <span class="price">₱{{ "{:,}".format(p.price) }}</span>
+        {% if p.old_price %}<span class="price-old">₱{{ "{:,}".format(p.old_price) }}</span>{% endif %}
+      </div>
+      <div class="product-admin-meta">
+        <span class="stars-sm">{{ "★" * p.stars }}{{ "☆" * (5 - p.stars) }}</span>
+        <span class="reviews-sm">{{ p.reviews }} reviews</span>
+        {% if p.tag %}<span class="status-badge sale">{{ p.tag }}</span>{% endif %}
+      </div>
+      <div class="product-admin-actions">
+        <button class="btn-xs btn-primary" onclick='openEditModal({{ p | tojson }})'>
+          <i class="fa-solid fa-pen"></i> Edit
+        </button>
+        <button class="btn-xs {% if p.visible %}btn-ghost{% else %}btn-success{% endif %}"
+                onclick="toggleVisibility('{{ p.id }}', {{ 'false' if p.visible else 'true' }})">
+          <i class="fa-solid fa-eye{% if p.visible %}-slash{% endif %}"></i>
+          {{ "Hide" if p.visible else "Show" }}
+        </button>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- EXTRA PRODUCTS -->
+<div class="section-label" style="margin-top:2rem"><i class="fa-solid fa-plus-circle"></i> Extra Products</div>
+<div class="products-admin-grid" id="extraGrid">
+  {% set extras = products | selectattr("hardcoded", "equalto", false) | list %}
+  {% for p in extras %}
+  <div class="product-admin-card {% if not p.visible %}hidden-product{% endif %}">
+    <div class="product-admin-img">
+      {% if p.image and p.image.startswith('http') %}
+        <img src="{{ p.image }}" alt="{{ p.name }}" onerror="this.src='https://placehold.co/300x300/f2ede6/c8956c?text=No+Image'" />
+      {% else %}
+        <img src="{{ url_for('static', filename=p.image) }}" alt="{{ p.name }}"
+             onerror="this.src='https://placehold.co/300x300/f2ede6/c8956c?text=No+Image'" />
+      {% endif %}
+      <div class="product-visibility-badge {% if p.visible %}visible{% else %}hidden{% endif %}">
+        {{ "Visible" if p.visible else "Hidden" }}
+      </div>
+    </div>
+    <div class="product-admin-info">
+      <strong>{{ p.name }}</strong>
+      <span class="product-tagline">{{ p.tagline }}</span>
+      <div class="product-admin-price">
+        <span class="price">₱{{ "{:,}".format(p.price) }}</span>
+        {% if p.old_price %}<span class="price-old">₱{{ "{:,}".format(p.old_price) }}</span>{% endif %}
+      </div>
+      <div class="product-admin-meta">
+        <span class="stars-sm">{{ "★" * p.stars }}{{ "☆" * (5 - p.stars) }}</span>
+        <span class="reviews-sm">{{ p.reviews }} reviews</span>
+        {% if p.tag %}<span class="status-badge sale">{{ p.tag }}</span>{% endif %}
+      </div>
+      <div class="product-admin-actions">
+        <button class="btn-xs btn-primary" onclick='openEditModal({{ p | tojson }})'>
+          <i class="fa-solid fa-pen"></i> Edit
+        </button>
+        <button class="btn-xs {% if p.visible %}btn-ghost{% else %}btn-success{% endif %}"
+                onclick="toggleVisibility('{{ p.id }}', {{ 'false' if p.visible else 'true' }})">
+          <i class="fa-solid fa-eye{% if p.visible %}-slash{% endif %}"></i>
+          {{ "Hide" if p.visible else "Show" }}
+        </button>
+        <button class="btn-xs btn-danger" onclick="deleteProduct('{{ p.id }}', '{{ p.name }}')">
+          <i class="fa-solid fa-trash"></i> Delete
+        </button>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="empty-state" style="grid-column:1/-1">
+    <i class="fa-solid fa-box-open"></i>
+    <p>No extra products yet. Click "Add Product" to create one.</p>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- EDIT MODAL (original 4) -->
+<div class="modal-overlay" id="editModal">
+  <div class="admin-modal product-form-modal">
+    <div class="modal-header">
+      <h3><i class="fa-solid fa-pen"></i> Edit Product</h3>
+      <button class="modal-x" onclick="closeModal('editModal')"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <form onsubmit="saveEdit(event)">
+      <input type="hidden" id="eId" />
+      <div class="form-group"><label>Tagline</label><input type="text" id="eTagline" /></div>
+      <div class="form-row-2">
+        <div class="form-group"><label>Sale Price (₱)</label><input type="number" id="ePrice" required min="0" /></div>
+        <div class="form-group"><label>Original Price (₱)</label><input type="number" id="eOldPrice" min="0" placeholder="optional" /></div>
+      </div>
+      <div class="form-row-2">
+        <div class="form-group"><label>Tag Label</label><input type="text" id="eTag" placeholder="Sale" /></div>
+        <div class="form-group"><label>Tag Type</label>
+          <select id="eTagType">
+            <option value="">None</option>
+            <option value="sale">Sale (red)</option>
+            <option value="new">New (green)</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row-2">
+        <div class="form-group"><label>Stars (1–5)</label><input type="number" id="eStars" min="1" max="5" /></div>
+        <div class="form-group"><label>Review Count</label><input type="number" id="eReviews" min="0" /></div>
+      </div>
+      <div class="modal-actions" style="margin-top:1.5rem">
+        <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Save</button>
+        <button type="button" class="btn btn-ghost" onclick="closeModal('editModal')">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ADD MODAL (extra products) -->
+<div class="modal-overlay" id="addModal">
+  <div class="admin-modal product-form-modal">
+    <div class="modal-header">
+      <h3><i class="fa-solid fa-plus"></i> Add New Product</h3>
+      <button class="modal-x" onclick="closeModal('addModal')"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <form onsubmit="saveNew(event)">
+      <div class="form-row-2">
+        <div class="form-group"><label>Product ID <small>(slug)</small></label><input type="text" id="aId" placeholder="new-lamp" required /></div>
+        <div class="form-group"><label>Visible</label>
+          <select id="aVisible"><option value="true">Yes</option><option value="false">No</option></select>
+        </div>
+      </div>
+      <div class="form-group"><label>Name</label><input type="text" id="aName" required /></div>
+      <div class="form-group"><label>Tagline</label><input type="text" id="aTagline" /></div>
+      <div class="form-row-2">
+        <div class="form-group"><label>Price (₱)</label><input type="number" id="aPrice" required min="0" /></div>
+        <div class="form-group"><label>Original Price (₱)</label><input type="number" id="aOldPrice" min="0" placeholder="optional" /></div>
+      </div>
+      <div class="form-row-2">
+        <div class="form-group"><label>Tag Label</label><input type="text" id="aTag" placeholder="Sale" /></div>
+        <div class="form-group"><label>Tag Type</label>
+          <select id="aTagType">
+            <option value="">None</option>
+            <option value="sale">Sale (red)</option>
+            <option value="new">New (green)</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Image <small>(filename in /static/ or full URL)</small></label>
+        <input type="text" id="aImage" placeholder="my-lamp.jpg" oninput="previewImg(this.value,'aPreview')" />
+        <img id="aPreview" src="" style="display:none;margin-top:.5rem;max-height:120px;border-radius:8px" />
+      </div>
+      <div class="form-row-2">
+        <div class="form-group"><label>Stars (1–5)</label><input type="number" id="aStars" value="5" min="1" max="5" /></div>
+        <div class="form-group"><label>Review Count</label><input type="number" id="aReviews" value="0" min="0" /></div>
+      </div>
+      <div class="modal-actions" style="margin-top:1.5rem">
+        <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Add Product</button>
+        <button type="button" class="btn btn-ghost" onclick="closeModal('addModal')">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+['editModal','addModal'].forEach(id => {
+  document.getElementById(id).addEventListener('click', e => {
+    if (e.target === document.getElementById(id)) closeModal(id);
+  });
+});
+
+// ── Edit original ─────────────────────────────────────────────────────────
+function openEditModal(p) {
+  document.getElementById('eId').value       = p.id;
+  document.getElementById('eTagline').value  = p.tagline || '';
+  document.getElementById('ePrice').value    = p.price || '';
+  document.getElementById('eOldPrice').value = p.old_price || '';
+  document.getElementById('eTag').value      = p.tag || '';
+  document.getElementById('eTagType').value  = p.tag_type || '';
+  document.getElementById('eStars').value    = p.stars || 5;
+  document.getElementById('eReviews').value  = p.reviews || 0;
+  document.getElementById('editModal').classList.add('open');
+}
+async function saveEdit(e) {
+  e.preventDefault();
+  const btn = e.target.querySelector('button[type=submit]');
+  btn.disabled = true; btn.textContent = 'Saving…';
+  const res  = await fetch('/admin/api/products/save', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({
+      id:        document.getElementById('eId').value,
+      tagline:   document.getElementById('eTagline').value,
+      price:     document.getElementById('ePrice').value,
+      old_price: document.getElementById('eOldPrice').value || null,
+      tag:       document.getElementById('eTag').value || null,
+      tag_type:  document.getElementById('eTagType').value,
+      stars:     document.getElementById('eStars').value,
+      reviews:   document.getElementById('eReviews').value,
+    })
+  });
+  const data = await res.json();
+  btn.disabled = false; btn.textContent = 'Save';
+  showToast(data.message || data.error);
+  if (!data.error) { closeModal('editModal'); setTimeout(() => location.reload(), 700); }
+}
+
+// ── Add new ───────────────────────────────────────────────────────────────
+function openAddModal() { document.getElementById('addModal').classList.add('open'); }
+async function saveNew(e) {
+  e.preventDefault();
+  const btn = e.target.querySelector('button[type=submit]');
+  btn.disabled = true; btn.textContent = 'Adding…';
+  const res  = await fetch('/admin/api/products/save', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({
+      id:        document.getElementById('aId').value,
+      name:      document.getElementById('aName').value,
+      tagline:   document.getElementById('aTagline').value,
+      price:     document.getElementById('aPrice').value,
+      old_price: document.getElementById('aOldPrice').value || null,
+      tag:       document.getElementById('aTag').value || null,
+      tag_type:  document.getElementById('aTagType').value,
+      stars:     document.getElementById('aStars').value,
+      reviews:   document.getElementById('aReviews').value,
+      image:     document.getElementById('aImage').value,
+      visible:   document.getElementById('aVisible').value === 'true',
+    })
+  });
+  const data = await res.json();
+  btn.disabled = false; btn.textContent = 'Add Product';
+  showToast(data.message || data.error);
+  if (!data.error) { closeModal('addModal'); setTimeout(() => location.reload(), 700); }
+}
+
+// ── Toggle / Delete ───────────────────────────────────────────────────────
+async function toggleVisibility(id, visible) {
+  const res  = await fetch('/admin/api/products/toggle', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ id, visible: visible === 'true' || visible === true })
+  });
+  const data = await res.json();
+  showToast(data.message || data.error);
+  if (!data.error) setTimeout(() => location.reload(), 600);
+}
+async function deleteProduct(id, name) {
+  if (!confirm(`Delete "${name}"? This cannot be undone.`)) return;
+  const res  = await fetch('/admin/api/products/delete', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ id })
+  });
+  const data = await res.json();
+  showToast(data.message || data.error);
+  if (!data.error) setTimeout(() => location.reload(), 600);
+}
+
+// ── Image preview ─────────────────────────────────────────────────────────
+function previewImg(val, previewId) {
+  const img = document.getElementById(previewId);
+  if (!val) { img.style.display='none'; return; }
+  img.src = val.startsWith('http') ? val : `/static/${val}`;
+  img.style.display = 'block';
+  img.onerror = () => img.style.display = 'none';
+}
+</script>
+{% endblock %}

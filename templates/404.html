@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Not Found — Photo Lamp{% endblock %}
+{% block content %}
+<section class="section" style="text-align:center;padding:8rem 1rem;">
+  <div class="container">
+    <h1 style="font-size:6rem;color:var(--warm);margin:0;">404</h1>
+    <h2 class="section-title">Page Not Found</h2>
+    <p style="color:var(--text-muted);margin-bottom:2rem;">Looks like this page went dark.</p>
+    <a href="{{ url_for('index') }}" class="btn btn-primary">Go Home</a>
+  </div>
+</section>
+{% endblock %}

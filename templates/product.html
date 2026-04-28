@@ -1,0 +1,247 @@
+{% extends "base.html" %}
+{% block title %}{{ product.name }} — Photo Lamp{% endblock %}
+
+{% block content %}
+<section class="product-page section">
+  <div class="container">
+    <a href="{{ url_for('index') }}" class="back-link"><i class="fa-solid fa-arrow-left"></i> Back to Shop</a>
+    <div class="product-detail-grid">
+
+      <!-- Gallery -->
+      <div class="detail-gallery">
+        <div class="zoom-wrapper" id="zoomWrapper">
+          <img id="mainImg" src="{{ url_for('static', filename=product.image) }}" alt="{{ product.name }}" class="detail-main-img" />
+          <div class="zoom-lens" id="zoomLens"></div>
+          <div class="zoom-hint"><i class="fa-solid fa-magnifying-glass-plus"></i> Hover to zoom · Click to expand</div>
+        </div>
+        <!-- Lightbox -->
+        <div class="lightbox" id="lightbox">
+          <button class="lightbox-close" id="lightboxClose"><i class="fa-solid fa-xmark"></i></button>
+          <img id="lightboxImg" src="{{ url_for('static', filename=product.image) }}" alt="{{ product.name }}" />
+        </div>
+      </div>
+
+      <!-- Details -->
+      <div class="detail-info">
+        {% if product.tag %}
+        <span class="product-tag {{ product.tag_type }}" style="position:static;margin-bottom:12px;display:inline-block;">{{ product.tag }}</span>
+        {% endif %}
+        <h1 class="detail-title">{{ product.name }}</h1>
+        <div class="modal-rating">
+          {{ "★" * product.stars }}{{ "☆" * (5 - product.stars) }}
+          <span>({{ product.reviews }} reviews)</span>
+        </div>
+        <div class="detail-price">
+          <span class="price">₱{{ "{:,}".format(product.price) }}</span>
+          {% if product.old_price %}
+          <span class="price-old">₱{{ "{:,}".format(product.old_price) }}</span>
+          {% endif %}
+        </div>
+        <p class="modal-desc">Transform your cherished photo into a warm, glowing lamp. Perfect for bedrooms, living rooms, or as a heartfelt gift for someone special.</p>
+
+        <!-- Upload -->
+        <div class="customize-section">
+          <h4>Upload Your Photo</h4>
+          <div class="upload-area" id="uploadArea">
+            <div class="upload-preview" id="uploadPreview">
+              <i class="fa-solid fa-cloud-arrow-up"></i>
+              <p>Drag &amp; drop your photo here</p>
+              <span>or <strong>click to browse</strong> · JPG, PNG up to 10MB</span>
+            </div>
+            <input type="file" id="photoInput" accept="image/*" hidden />
+          </div>
+        </div>
+
+        <!-- Size -->
+        <div class="option-group">
+          <h4>Size</h4>
+          <div class="options">
+            <button class="option-btn active">Small (15cm)</button>
+            <button class="option-btn">Medium (20cm)</button>
+            <button class="option-btn">Large (25cm)</button>
+          </div>
+        </div>
+
+        <!-- Light Color -->
+        <div class="option-group">
+          <h4>Light Color</h4>
+          <div class="color-options">
+            <button class="color-btn warm active" title="Warm White"></button>
+            <button class="color-btn cool" title="Cool White"></button>
+            <button class="color-btn rgb" title="RGB Color"></button>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button class="btn btn-primary btn-full" onclick="addToCartDirect('{{ product.id }}')">
+            <i class="fa-solid fa-bag-shopping"></i> Add to Cart
+          </button>
+          <button class="btn btn-buy btn-full" onclick="buyNow('{{ product.id }}')">
+            <i class="fa-solid fa-bolt"></i> Order Now
+          </button>
+          <button class="btn btn-ghost btn-full">
+            <i class="fa-regular fa-heart"></i> Save to Wishlist
+          </button>
+        </div>
+
+        <div class="modal-perks">
+          <div class="perk"><i class="fa-solid fa-truck"></i> Free shipping over $50</div>
+          <div class="perk"><i class="fa-solid fa-rotate-left"></i> 30-day returns</div>
+          <div class="perk"><i class="fa-solid fa-shield-halved"></i> 1-year warranty</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Related Products -->
+    <div class="related-section">
+      <h2 class="section-title" style="margin-bottom:2rem;">You Might Also Like</h2>
+      <div class="products-grid">
+        {% for p in products if p.id != product.id %}
+        <a href="{{ url_for('product', product_id=p.id) }}" class="product-card">
+          <div class="product-img-wrap">
+            <img src="{{ url_for('static', filename=p.image) }}" alt="{{ p.name }}" />
+            <div class="product-overlay"><span class="btn btn-primary btn-sm">Customize</span></div>
+            {% if p.tag %}<span class="product-tag {{ p.tag_type }}">{{ p.tag }}</span>{% endif %}
+          </div>
+          <div class="product-info">
+            <h3>{{ p.name }}</h3>
+            <p>{{ p.tagline }}</p>
+            <div class="product-footer">
+              <span class="price">₱{{ "{:,}".format(p.price) }}</span>
+              <div class="stars">{{ "★" * p.stars }}</div>
+            </div>
+          </div>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // ── Upload area
+  const area  = document.getElementById('uploadArea');
+  const input = document.getElementById('photoInput');
+  let uploadedPhotoUrl = null;
+
+  area.addEventListener('click', () => input.click());
+  input.addEventListener('change', (e) => handleFile(e.target.files[0]));
+
+  area.addEventListener('dragover', (e) => { e.preventDefault(); area.classList.add('drag-over'); });
+  area.addEventListener('dragleave', () => area.classList.remove('drag-over'));
+  area.addEventListener('drop', (e) => {
+    e.preventDefault();
+    area.classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) { showToast('Please drop an image file.'); return; }
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    input.files = dt.files;
+    handleFile(file);
+  });
+
+  async function handleFile(file) {
+    if (!file) return;
+    // Preview immediately
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      document.getElementById('uploadPreview').innerHTML =
+        `<img src="${e.target.result}" class="preview-img" alt="Preview" />
+         <p class="upload-status"><i class="fa-solid fa-spinner fa-spin"></i> Uploading…</p>`;
+    };
+    reader.readAsDataURL(file);
+
+    // Upload to server
+    const formData = new FormData();
+    formData.append('photo', file);
+    try {
+      const res  = await fetch('/api/upload', { method: 'POST', body: formData });
+      const data = await res.json();
+      if (data.url) {
+        uploadedPhotoUrl = data.url;
+        document.querySelector('.upload-status').innerHTML =
+          '<i class="fa-solid fa-circle-check" style="color:var(--green,#4caf82)"></i> Photo uploaded!';
+      } else {
+        document.querySelector('.upload-status').textContent = 'Upload failed. Try again.';
+      }
+    } catch {
+      document.querySelector('.upload-status').textContent = 'Upload failed. Try again.';
+    }
+  }
+
+  async function addToCartDirect(id) {
+    const res  = await fetch('/api/cart/add', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, photo_url: uploadedPhotoUrl })
+    });
+    const data = await res.json();
+    showToast(data.message);
+    document.getElementById('cartBadge').textContent = data.count;
+  }
+
+  async function buyNow(id) {
+    const res  = await fetch('/api/cart/add', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, photo_url: uploadedPhotoUrl })
+    });
+    const data = await res.json();
+    if (data.error) { showToast(data.error); return; }
+    window.location.href = '/cart';
+  }
+
+  // ── Zoom on hover
+  const wrapper  = document.getElementById('zoomWrapper');
+  const mainImg  = document.getElementById('mainImg');
+  const lens     = document.getElementById('zoomLens');
+  const ZOOM     = 2.5;
+
+  mainImg.addEventListener('mouseenter', () => lens.style.display = 'block');
+  mainImg.addEventListener('mouseleave', () => lens.style.display = 'none');
+
+  mainImg.addEventListener('mousemove', (e) => {
+    const rect   = mainImg.getBoundingClientRect();
+    const lw     = lens.offsetWidth  / 2;
+    const lh     = lens.offsetHeight / 2;
+
+    let x = e.clientX - rect.left;
+    let y = e.clientY - rect.top;
+
+    // clamp so lens stays inside image
+    x = Math.max(lw, Math.min(x, rect.width  - lw));
+    y = Math.max(lh, Math.min(y, rect.height - lh));
+
+    lens.style.left = (x - lw) + 'px';
+    lens.style.top  = (y - lh) + 'px';
+
+    const bgX = ((x - lw) / rect.width)  * 100;
+    const bgY = ((y - lh) / rect.height) * 100;
+
+    lens.style.backgroundImage    = `url('${mainImg.src}')`;
+    lens.style.backgroundSize     = `${rect.width * ZOOM}px ${rect.height * ZOOM}px`;
+    lens.style.backgroundPosition = `${-((x * ZOOM) - lw)}px ${-((y * ZOOM) - lh)}px`;
+  });
+
+  // ── Lightbox on click
+  const lightbox     = document.getElementById('lightbox');
+  const lightboxImg  = document.getElementById('lightboxImg');
+  const lightboxClose= document.getElementById('lightboxClose');
+
+  mainImg.addEventListener('click', () => {
+    lightboxImg.src = mainImg.src;
+    lightbox.classList.add('open');
+    document.body.style.overflow = 'hidden';
+  });
+
+  function closeLightbox() {
+    lightbox.classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  lightboxClose.addEventListener('click', closeLightbox);
+  lightbox.addEventListener('click', (e) => { if (e.target === lightbox) closeLightbox(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLightbox(); });
+</script>
+{% endblock %}

@@ -1,0 +1,205 @@
+{% extends "admin/base.html" %}
+{% block title %}Queue — Admin{% endblock %}
+{% block page_title %}Queue Management{% endblock %}
+
+{% block content %}
+
+<!-- QUEUE HEADER -->
+<div class="queue-header-bar">
+  <div class="now-serving-pill">
+    <span class="live-dot"></span>
+    {% if current_order %}
+      Now Serving: <strong>#{{ "%03d"|format(current_order.queue_number) }} — {{ current_order.customer_name }}</strong>
+    {% else %}
+      <strong>Queue is idle</strong>
+    {% endif %}
+  </div>
+  <button class="btn btn-primary" id="processNextBtn" onclick="processNext()">
+    <i class="fa-solid fa-forward-step"></i> Process Next
+  </button>
+</div>
+
+<!-- CURRENT ORDER (PROCESSING) -->
+{% if current_order %}
+<div class="card current-order-card">
+  <div class="current-order-label"><i class="fa-solid fa-gears"></i> Currently Processing</div>
+  <div class="current-order-body">
+    <div class="queue-number-big glow">#{{ "%03d"|format(current_order.queue_number) }}</div>
+    <div class="current-order-details">
+      <div class="detail-row"><span>Customer</span><strong>{{ current_order.customer_name }}</strong></div>
+      <div class="detail-row"><span>Email</span><strong>{{ current_order.email }}</strong></div>
+      <div class="detail-row"><span>Product</span><strong>{{ current_order.product_name }}</strong></div>
+      <div class="detail-row"><span>Order Time</span><strong>{{ current_order.created_at }}</strong></div>
+      {% if current_order.photo_url %}
+      <div class="detail-row"><span>Photo</span>
+        <a href="{{ current_order.photo_url }}" target="_blank" class="photo-thumb-link">
+          <img src="{{ current_order.photo_url }}" class="photo-thumb" alt="Customer photo" />
+        </a>
+      </div>
+      {% endif %}
+    </div>
+    <div class="current-order-actions">
+      <button class="btn btn-success" onclick="updateStatus('{{ current_order.id }}','completed')">
+        <i class="fa-solid fa-check"></i> Mark Completed
+      </button>
+      <button class="btn btn-blue" onclick="updateStatus('{{ current_order.id }}','shipped')">
+        <i class="fa-solid fa-truck"></i> Mark Shipped
+      </button>
+      <button class="btn btn-ghost" onclick="skipOrder('{{ current_order.id }}')">
+        <i class="fa-solid fa-forward"></i> Skip
+      </button>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- QUEUE LIST -->
+<div class="card">
+  <div class="card-header">
+    <h3>Pending Queue <span class="badge-count">{{ queue|length }}</span></h3>
+    <div class="queue-filters">
+      <button class="filter-btn active" data-filter="all">All</button>
+      <button class="filter-btn" data-filter="pending">Pending</button>
+      <button class="filter-btn" data-filter="processing">Processing</button>
+      <button class="filter-btn" data-filter="completed">Completed</button>
+      <button class="filter-btn" data-filter="shipped">Shipped</button>
+    </div>
+  </div>
+
+  <div class="queue-timeline" id="queueTimeline">
+    {% for order in queue %}
+    <div class="queue-card {{ order.status }} {% if order.status == 'processing' %}active{% endif %}"
+         data-status="{{ order.status }}" data-id="{{ order.id }}">
+      <div class="queue-card-left">
+        <div class="queue-num {% if order.status == 'processing' %}glow{% endif %}">
+          #{{ "%03d"|format(order.queue_number) }}
+        </div>
+        <div class="queue-connector"></div>
+      </div>
+      <div class="queue-card-body">
+        <div class="queue-card-top">
+          <div>
+            <strong class="customer-name">{{ order.customer_name }}</strong>
+            <span class="customer-email">{{ order.email }}</span>
+          </div>
+          <span class="status-badge {{ order.status }}">{{ order.status|title }}</span>
+        </div>
+        <div class="queue-card-mid">
+          <span><i class="fa-solid fa-lightbulb"></i> {{ order.product_name }}</span>
+          <span><i class="fa-solid fa-clock"></i> {{ order.created_at }}</span>
+          <span><i class="fa-solid fa-hourglass"></i> Est. wait: {{ order.est_wait }}</span>
+        </div>
+        {% if order.photo_url %}
+        <div class="queue-card-photo">
+          <img src="{{ order.photo_url }}" alt="Customer photo" class="photo-thumb" />
+          <span>Customer photo uploaded</span>
+        </div>
+        {% endif %}
+        <div class="queue-card-actions">
+          {% if order.status == 'pending' %}
+          <button class="btn-xs btn-primary" onclick="updateStatus('{{ order.id }}','processing')">
+            <i class="fa-solid fa-play"></i> Start
+          </button>
+          {% endif %}
+          {% if order.status == 'processing' %}
+          <button class="btn-xs btn-success" onclick="updateStatus('{{ order.id }}','completed')">
+            <i class="fa-solid fa-check"></i> Complete
+          </button>
+          {% endif %}
+          {% if order.status in ['pending','processing'] %}
+          <button class="btn-xs btn-ghost" onclick="skipOrder('{{ order.id }}')">
+            <i class="fa-solid fa-forward"></i> Skip
+          </button>
+          {% endif %}
+          <button class="btn-xs btn-danger" onclick="deleteOrder('{{ order.id }}')">
+            <i class="fa-solid fa-trash"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+    {% else %}
+    <div class="empty-state large">
+      <i class="fa-solid fa-inbox"></i>
+      <p>No orders in queue</p>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- SKIP CONFIRM MODAL -->
+<div class="modal-overlay" id="skipModal">
+  <div class="admin-modal">
+    <h3><i class="fa-solid fa-triangle-exclamation"></i> Skip Order?</h3>
+    <p>This will move the order to the end of the queue. Only skip if necessary.</p>
+    <div class="modal-actions">
+      <button class="btn btn-danger" id="confirmSkipBtn">Yes, Skip</button>
+      <button class="btn btn-ghost" onclick="closeSkipModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+let skipTargetId = null;
+
+function processNext() {
+  fetch('/admin/api/queue/next', { method: 'POST' })
+    .then(r => r.json())
+    .then(d => { showToast(d.message || d.error); if (!d.error) setTimeout(() => location.reload(), 800); });
+}
+
+function updateStatus(id, status) {
+  fetch('/admin/api/queue/status', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id, status })
+  }).then(r => r.json())
+    .then(d => { showToast(d.message || d.error); if (!d.error) setTimeout(() => location.reload(), 800); });
+}
+
+function skipOrder(id) {
+  skipTargetId = id;
+  document.getElementById('skipModal').classList.add('open');
+}
+function closeSkipModal() {
+  document.getElementById('skipModal').classList.remove('open');
+  skipTargetId = null;
+}
+document.getElementById('confirmSkipBtn').addEventListener('click', () => {
+  if (!skipTargetId) return;
+  fetch('/admin/api/queue/skip', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: skipTargetId })
+  }).then(r => r.json())
+    .then(d => { showToast(d.message || d.error); closeSkipModal(); if (!d.error) setTimeout(() => location.reload(), 800); });
+});
+
+function deleteOrder(id) {
+  if (!confirm('Delete this order permanently?')) return;
+  fetch('/admin/api/queue/delete', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id })
+  }).then(r => r.json())
+    .then(d => { showToast(d.message || d.error); if (!d.error) setTimeout(() => location.reload(), 800); });
+}
+
+// Filter buttons
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const f = btn.dataset.filter;
+    document.querySelectorAll('.queue-card').forEach(card => {
+      card.style.display = (f === 'all' || card.dataset.status === f) ? 'flex' : 'none';
+    });
+  });
+});
+
+// Auto-refresh every 15s
+setTimeout(() => location.reload(), 15000);
+</script>
+{% endblock %}

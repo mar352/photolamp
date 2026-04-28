@@ -1,0 +1,46 @@
+{% extends "admin/base.html" %}
+{% block title %}Settings — Admin{% endblock %}
+{% block page_title %}Settings{% endblock %}
+
+{% block content %}
+<div class="settings-grid">
+  <div class="card">
+    <div class="card-header"><h3>Store Info</h3></div>
+    <div class="settings-form">
+      <div class="form-group"><label>Store Name</label><input type="text" value="Photo Lamp" /></div>
+      <div class="form-group"><label>Contact Email</label><input type="email" value="hello@photolamp.com" /></div>
+      <div class="form-group"><label>Currency</label><input type="text" value="₱ (PHP)" /></div>
+      <button class="btn btn-primary">Save Changes</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h3>Queue Settings</h3></div>
+    <div class="settings-form">
+      <div class="form-group">
+        <label>Avg. Processing Time (minutes)</label>
+        <input type="number" value="30" min="1" />
+      </div>
+      <div class="form-group">
+        <label>Auto-refresh Queue (seconds)</label>
+        <input type="number" value="15" min="5" />
+      </div>
+      <div class="form-group">
+        <label>Allow Queue Skip</label>
+        <select><option>Admin Only</option><option>Disabled</option></select>
+      </div>
+      <button class="btn btn-primary">Save Changes</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h3>Admin Account</h3></div>
+    <div class="settings-form">
+      <div class="form-group"><label>Name</label><input type="text" value="Admin" /></div>
+      <div class="form-group"><label>Email</label><input type="email" value="admin@photolamp.com" /></div>
+      <div class="form-group"><label>New Password</label><input type="password" placeholder="••••••••" /></div>
+      <button class="btn btn-primary">Update Account</button>
+    </div>
+  </div>
+</div>
+{% endblock %}

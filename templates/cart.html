@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Your Cart — Photo Lamp{% endblock %}
+
+{% block content %}
+<section class="section cart-page">
+  <div class="container">
+    <h1 class="section-title" style="margin-bottom:2.5rem;">Your Cart</h1>
+
+    {% if cart %}
+    <div class="cart-grid">
+      <div class="cart-items">
+        {% for item in cart %}
+        <div class="cart-item" id="cart-item-{{ item.id }}">
+          <img src="/static/{{ item.image }}" alt="{{ item.name }}" />
+          <div class="cart-item-info">
+            <h3>{{ item.name }}</h3>
+            <p class="price">₱{{ "{:,}".format(item.price) }}</p>
+          </div>
+          <div class="cart-item-qty">
+            <span>Qty: {{ item.qty }}</span>
+          </div>
+          <div class="cart-item-total">
+            ₱{{ "{:,}".format(item.price * item.qty) }}
+          </div>
+          <button class="remove-btn" onclick="removeItem('{{ item.id }}')">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+        {% endfor %}
+      </div>
+
+      <div class="cart-summary">
+        <h3>Order Summary</h3>
+        <div class="summary-row"><span>Subtotal</span><span>₱{{ "{:,}".format(total) }}</span></div>
+        <div class="summary-row"><span>Shipping</span><span>{{ "Free" if total >= 1500 else "₱150" }}</span></div>
+        <div class="summary-row total"><span>Total</span><span>₱{{ "{:,}".format(total if total >= 1500 else total + 150) }}</span></div>
+        <button class="btn btn-primary btn-full" style="margin-top:1.5rem;" onclick="window.location.href='/checkout'">Proceed to Checkout</button>
+        <a href="{{ url_for('index') }}#products" class="btn btn-ghost btn-full" style="margin-top:0.75rem;">Continue Shopping</a>
+        <div class="modal-perks" style="margin-top:1.5rem;">
+          <div class="perk"><i class="fa-solid fa-lock"></i> Secure checkout</div>
+          <div class="perk"><i class="fa-solid fa-truck"></i> {{ "Free shipping!" if total >= 1500 else "Add ₱" + "{:,}".format(1500 - total) + " for free shipping" }}</div>
+        </div>
+      </div>
+    </div>
+    {% else %}
+    <div class="empty-cart">
+      <i class="fa-solid fa-bag-shopping"></i>
+      <h2>Your cart is empty</h2>
+      <p>Looks like you haven't added anything yet.</p>
+      <a href="{{ url_for('index') }}#products" class="btn btn-primary">Start Shopping</a>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function removeItem(id) {
+    fetch('/api/cart/remove', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id })
+    })
+    .then(r => r.json())
+    .then(data => {
+      document.getElementById('cart-item-' + id)?.remove();
+      document.getElementById('cartBadge').textContent = data.count;
+      showToast('Item removed');
+      if (data.count === 0) location.reload();
+    });
+  }
+</script>
+{% endblock %}

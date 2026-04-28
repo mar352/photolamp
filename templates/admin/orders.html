@@ -1,0 +1,101 @@
+{% extends "admin/base.html" %}
+{% block title %}Orders — Admin{% endblock %}
+{% block page_title %}Orders{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <h3>All Orders</h3>
+    <div class="table-filters">
+      <select id="statusFilter" onchange="filterOrders()">
+        <option value="">All Status</option>
+        <option value="pending">Pending</option>
+        <option value="processing">Processing</option>
+        <option value="completed">Completed</option>
+        <option value="shipped">Shipped</option>
+      </select>
+      <input type="text" id="searchInput" placeholder="Search customer…" oninput="filterOrders()" />
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table class="admin-table" id="ordersTable">
+      <thead>
+        <tr>
+          <th>Queue #</th>
+          <th>Customer</th>
+          <th>Product</th>
+          <th>Price</th>
+          <th>Photo</th>
+          <th>Status</th>
+          <th>Date</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for o in orders %}
+        <tr data-status="{{ o.status }}" data-name="{{ o.customer_name|lower }}">
+          <td><span class="qnum-sm">#{{ "%03d"|format(o.queue_number) }}</span></td>
+          <td>
+            <div class="customer-cell">
+              <strong>{{ o.customer_name }}</strong>
+              <span>{{ o.email }}</span>
+            </div>
+          </td>
+          <td>{{ o.product_name }}</td>
+          <td>₱{{ "{:,}".format(o.total) }}</td>
+          <td>
+            {% if o.photo_url %}
+            <a href="{{ o.photo_url }}" target="_blank">
+              <img src="{{ o.photo_url }}" class="photo-thumb-sm" alt="photo" />
+            </a>
+            {% else %}
+            <span class="no-photo">—</span>
+            {% endif %}
+          </td>
+          <td><span class="status-badge {{ o.status }}">{{ o.status|title }}</span></td>
+          <td>{{ o.created_at }}</td>
+          <td>
+            <div class="action-btns">
+              <select class="status-select" onchange="quickStatus('{{ o.id }}', this.value)">
+                <option value="">Change…</option>
+                <option value="pending">Pending</option>
+                <option value="processing">Processing</option>
+                <option value="completed">Completed</option>
+                <option value="shipped">Shipped</option>
+              </select>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="empty-cell">No orders found</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function filterOrders() {
+  const status = document.getElementById('statusFilter').value;
+  const search = document.getElementById('searchInput').value.toLowerCase();
+  document.querySelectorAll('#ordersTable tbody tr[data-status]').forEach(row => {
+    const matchStatus = !status || row.dataset.status === status;
+    const matchSearch = !search || row.dataset.name.includes(search);
+    row.style.display = matchStatus && matchSearch ? '' : 'none';
+  });
+}
+
+function quickStatus(id, status) {
+  if (!status) return;
+  fetch('/admin/api/queue/status', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id, status })
+  }).then(r => r.json())
+    .then(d => { showToast(d.message || d.error); if (!d.error) setTimeout(() => location.reload(), 600); });
+}
+</script>
+{% endblock %}

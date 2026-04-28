@@ -1,0 +1,314 @@
+{% extends "base.html" %}
+{% block title %}My Profile — Photo Lamp{% endblock %}
+
+{% block content %}
+<section class="profile-page section">
+  <div class="container">
+
+    <div class="profile-header">
+      <div class="profile-avatar-big">{{ user.name[0].upper() }}</div>
+      <div class="profile-header-info">
+        <h1>{{ user.name }}</h1>
+        <span>{{ user.email }}</span>
+      </div>
+    </div>
+
+    <div class="profile-tabs">
+      <button class="profile-tab active" data-tab="orders" onclick="switchTab('orders')"><i class="fa-solid fa-box-open"></i> My Orders</button>
+      <button class="profile-tab" data-tab="addresses" onclick="switchTab('addresses')"><i class="fa-solid fa-location-dot"></i> Addresses</button>
+      <button class="profile-tab" data-tab="account" onclick="switchTab('account')"><i class="fa-solid fa-user-gear"></i> Account</button>
+    </div>
+
+    <!-- ORDERS -->
+    <div class="profile-panel active" id="tab-orders">
+      <div class="profile-card">
+        <div class="profile-card-header">
+          <h3>Order History</h3>
+          <div class="order-filters">
+            <button class="filter-pill active" onclick="filterOrders('all',this)">All</button>
+            <button class="filter-pill" onclick="filterOrders('pending',this)">Pending</button>
+            <button class="filter-pill" onclick="filterOrders('processing',this)">Processing</button>
+            <button class="filter-pill" onclick="filterOrders('completed',this)">Completed</button>
+            <button class="filter-pill" onclick="filterOrders('shipped',this)">Shipped</button>
+          </div>
+        </div>
+        <div id="ordersList" class="orders-list">
+          <div class="profile-loading"><i class="fa-solid fa-spinner fa-spin"></i> Loading orders…</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ADDRESSES -->
+    <div class="profile-panel" id="tab-addresses">
+      <div class="profile-card">
+        <div class="profile-card-header">
+          <h3>Saved Addresses</h3>
+          <button class="btn btn-primary btn-sm" onclick="showNewAddrForm()"><i class="fa-solid fa-plus"></i> Add Address</button>
+        </div>
+        <div id="newAddrForm" style="display:none;padding:1.5rem;border-bottom:1px solid var(--gray-200)">
+          <div class="addr-form-grid">
+            <div class="form-group"><label>Label</label><input type="text" id="newLabel" value="Home" /></div>
+            <div class="form-group"><label>Phone</label><input type="tel" id="newPhone" placeholder="09XX XXX XXXX" /></div>
+            <div class="form-group"><label>Region</label><select id="newRegion" onchange="loadNewProvinces()"><option value="">Select Region</option></select></div>
+            <div class="form-group"><label>Province</label><select id="newProvince" onchange="loadNewCities()" disabled><option value="">Select Province</option></select></div>
+            <div class="form-group"><label>City / Municipality</label><select id="newCity" onchange="loadNewBarangays()" disabled><option value="">Select City/Municipality</option></select></div>
+            <div class="form-group"><label>Barangay</label><select id="newBarangay" disabled><option value="">Select Barangay</option></select></div>
+            <div class="form-group full-width"><label>Street / House No.</label><input type="text" id="newStreet" placeholder="123 Rizal St." /></div>
+            <div class="form-group"><label>ZIP Code</label><input type="text" id="newZip" placeholder="4009" maxlength="4" /></div>
+          </div>
+          <div style="display:flex;gap:.75rem;margin-top:1rem">
+            <button class="btn btn-primary btn-sm" onclick="saveNewAddress()"><i class="fa-solid fa-floppy-disk"></i> Save</button>
+            <button class="btn btn-ghost btn-sm" onclick="hideNewAddrForm()">Cancel</button>
+          </div>
+        </div>
+        <div id="addressesList" class="addresses-list"><div class="profile-loading"><i class="fa-solid fa-spinner fa-spin"></i> Loading…</div></div>
+      </div>
+    </div>
+
+    <!-- ACCOUNT -->
+    <div class="profile-panel" id="tab-account">
+      <div class="profile-card">
+        <div class="profile-card-header"><h3>Account Details</h3></div>
+        <div class="account-form">
+          <div class="form-group"><label>Full Name</label><input type="text" id="accName" value="{{ user.name }}" /></div>
+          <div class="form-group"><label>Email</label><input type="email" value="{{ user.email }}" disabled style="background:var(--gray-100);color:var(--text-muted)" /><small>Email cannot be changed.</small></div>
+          <button class="btn btn-primary" onclick="updateAccount()"><i class="fa-solid fa-floppy-disk"></i> Save Changes</button>
+        </div>
+      </div>
+      <div class="profile-card" style="margin-top:1.25rem">
+        <div class="profile-card-header"><h3>Danger Zone</h3></div>
+        <div class="account-form">
+          <a href="{{ url_for('logout') }}" class="btn btn-danger-outline"><i class="fa-solid fa-right-from-bracket"></i> Log Out</a>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- Rating Modal -->
+<div class="modal-overlay" id="ratingModal" style="z-index:500">
+  <div class="modal auth-modal" style="max-width:420px;text-align:center">
+    <button class="modal-close" id="closeRatingBtn"><i class="fa-solid fa-xmark"></i></button>
+    <div style="font-size:2rem;margin-bottom:.5rem">⭐</div>
+    <h3 style="font-family:'Playfair Display',serif;margin-bottom:.25rem">Rate Your Order</h3>
+    <p id="ratingProductName" style="color:var(--text-muted);font-size:.875rem;margin-bottom:1.25rem"></p>
+    <div class="star-picker">
+      <span data-val="1">☆</span><span data-val="2">☆</span><span data-val="3">☆</span>
+      <span data-val="4">☆</span><span data-val="5">☆</span>
+    </div>
+    <div class="form-group" style="margin:1rem 0;text-align:left">
+      <label style="font-size:.8rem;font-weight:600">Comment <small>(optional)</small></label>
+      <textarea id="ratingComment" rows="3" placeholder="Share your experience…" style="width:100%;padding:.65rem 1rem;border:1.5px solid var(--gray-200);border-radius:10px;font-family:inherit;font-size:.875rem;outline:none;resize:none"></textarea>
+    </div>
+    <button class="btn btn-primary btn-full" id="submitRatingBtn"><i class="fa-solid fa-paper-plane"></i> Submit Rating</button>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+const PSGC = 'https://psgc.cloud/api';
+let allOrders = [];
+let ratingOrderId = null;
+let selectedStars = 0;
+
+// Define openRating globally first so inline onclick can find it
+function openRating(id, name) {
+  ratingOrderId = id;
+  selectedStars = 0;
+  document.getElementById('ratingProductName').textContent = name;
+  document.getElementById('ratingComment').value = '';
+  document.querySelectorAll('.star-picker span').forEach(s => { s.textContent = '☆'; s.classList.remove('active'); });
+  document.getElementById('ratingModal').classList.add('open');
+}
+
+// ── Tabs ───────────────────────────────────────────────────────────────────
+function switchTab(name) {
+  document.querySelectorAll('.profile-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+  document.querySelectorAll('.profile-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + name));
+  if (name === 'addresses') loadAddresses();
+}
+
+// ── Orders ─────────────────────────────────────────────────────────────────
+async function loadOrders() {
+  const box = document.getElementById('ordersList');
+  box.innerHTML = '<div class="profile-loading"><i class="fa-solid fa-spinner fa-spin"></i> Loading orders…</div>';
+  try {
+    const res  = await fetch('/api/orders');
+    const data = await res.json();
+    // Debug: show what came back
+    console.log('orders API:', data);
+    allOrders  = data.orders || [];
+    renderOrders(allOrders);
+  } catch(e) {
+    box.innerHTML = '<div class="profile-empty"><i class="fa-solid fa-triangle-exclamation"></i><p>Failed to load. Please refresh.</p></div>';
+    console.error('loadOrders error:', e);
+  }
+}
+
+function renderOrders(list) {
+  const box = document.getElementById('ordersList');
+  if (!list.length) {
+    box.innerHTML = '<div class="profile-empty"><i class="fa-solid fa-box-open"></i><p>No orders yet</p></div>';
+    return;
+  }
+  let html = '';
+  for (const o of list) {
+    const qnum   = String(o.queue_number || 0).padStart(3, '0');
+    const status = o.status || 'pending';
+    const label  = status.charAt(0).toUpperCase() + status.slice(1);
+    const name   = o.product_name || 'Order';
+    const total  = Number(o.total || 0).toLocaleString();
+    const date   = o.created_at || '';
+    const addr   = o.address || '';
+
+    let rateHtml = '';
+    const canRate = (status === 'completed' || status === 'shipped') && !o.rating;
+    if (canRate) {
+      rateHtml = '<button class="rate-btn" onclick="openRating(\'' + o.id + '\',\'' + name.replace(/'/g, '') + '\')" style="cursor:pointer"><i class="fa-solid fa-star"></i> Rate</button>';
+    } else if (o.rating) {
+      rateHtml = '<div class="order-rating-done">' + '★'.repeat(o.rating) + '☆'.repeat(5 - o.rating) + '</div>';
+    }
+
+    html += '<div class="order-item" data-status="' + status + '">'
+      + '<div class="order-item-left">'
+      + '<div class="order-qnum">#' + qnum + '</div>'
+      + '<div class="order-info"><strong>' + name + '</strong><span>' + date + '</span>'
+      + (addr ? '<span><i class="fa-solid fa-location-dot"></i> ' + addr + '</span>' : '')
+      + '</div></div>'
+      + '<div class="order-item-right">'
+      + '<span class="status-badge-profile ' + status + '">' + label + '</span>'
+      + '<strong class="order-total">₱' + total + '</strong>'
+      + rateHtml
+      + '</div></div>';
+  }
+  box.innerHTML = html;
+  // Use event delegation — works even after re-render
+}
+
+function filterOrders(status, btn) {
+  document.querySelectorAll('.filter-pill').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const filtered = status === 'all'
+    ? allOrders
+    : allOrders.filter(o => (o.status || '').toLowerCase() === status.toLowerCase());
+  renderOrders(filtered);
+}
+
+// ── Rating ─────────────────────────────────────────────────────────────────
+document.getElementById('closeRatingBtn').addEventListener('click', () => {
+  document.getElementById('ratingModal').classList.remove('open');
+});
+document.getElementById('ratingModal').addEventListener('click', e => {
+  if (e.target === document.getElementById('ratingModal'))
+    document.getElementById('ratingModal').classList.remove('open');
+});
+
+document.querySelectorAll('.star-picker span').forEach(s => {
+  s.addEventListener('click', () => {
+    selectedStars = parseInt(s.dataset.val);
+    document.querySelectorAll('.star-picker span').forEach(x => {
+      const active = parseInt(x.dataset.val) <= selectedStars;
+      x.textContent = active ? '★' : '☆';
+      x.classList.toggle('active', active);
+    });
+  });
+});
+
+document.getElementById('submitRatingBtn').addEventListener('click', async () => {
+  if (!selectedStars) { showToast('Please pick a star rating.'); return; }
+  const res  = await fetch('/api/orders/rate', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ order_id: ratingOrderId, stars: selectedStars, comment: document.getElementById('ratingComment').value.trim() })
+  });
+  const data = await res.json();
+  showToast(data.message || data.error);
+  if (!data.error) { document.getElementById('ratingModal').classList.remove('open'); loadOrders(); }
+});
+
+// ── Addresses ──────────────────────────────────────────────────────────────
+async function loadAddresses() {
+  const res  = await fetch('/api/addresses');
+  const data = await res.json();
+  const list = data.addresses || [];
+  const box  = document.getElementById('addressesList');
+  if (!list.length) { box.innerHTML = '<div class="profile-empty"><i class="fa-solid fa-location-dot"></i><p>No saved addresses</p></div>'; return; }
+  box.innerHTML = list.map(a => `
+    <div class="address-item">
+      <div class="address-label-badge">${a.label}</div>
+      <div class="address-details"><strong>${a.address}</strong>${a.phone ? '<span>' + a.phone + '</span>' : ''}</div>
+      <button class="addr-del-btn" onclick="deleteAddr('${a.id}')"><i class="fa-solid fa-trash"></i></button>
+    </div>`).join('');
+}
+async function deleteAddr(id) {
+  if (!confirm('Delete this address?')) return;
+  await fetch('/api/addresses/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+  loadAddresses();
+}
+function showNewAddrForm() { document.getElementById('newAddrForm').style.display = 'block'; loadNewRegions(); }
+function hideNewAddrForm() { document.getElementById('newAddrForm').style.display = 'none'; }
+
+async function psgcGet(url) { return (await fetch(url)).json(); }
+async function loadNewRegions() {
+  const sel = document.getElementById('newRegion');
+  if (sel.options.length > 1) return;
+  const data = await psgcGet(`${PSGC}/regions`);
+  data.sort((a,b)=>a.name.localeCompare(b.name)).forEach(r => sel.innerHTML += `<option value="${r.code}">${r.name}</option>`);
+}
+async function loadNewProvinces() {
+  const code = document.getElementById('newRegion').value;
+  const prov = document.getElementById('newProvince'), city = document.getElementById('newCity'), brgy = document.getElementById('newBarangay');
+  prov.innerHTML='<option value="">Select Province</option>'; city.innerHTML='<option value="">Select City/Municipality</option>'; brgy.innerHTML='<option value="">Select Barangay</option>';
+  city.disabled=brgy.disabled=true; if(!code){prov.disabled=true;return;}
+  const data = await psgcGet(`${PSGC}/regions/${code}/provinces`);
+  data.sort((a,b)=>a.name.localeCompare(b.name)).forEach(p=>prov.innerHTML+=`<option value="${p.code}">${p.name}</option>`); prov.disabled=false;
+}
+async function loadNewCities() {
+  const code = document.getElementById('newProvince').value;
+  const city = document.getElementById('newCity'), brgy = document.getElementById('newBarangay');
+  city.innerHTML='<option value="">Select City/Municipality</option>'; brgy.innerHTML='<option value="">Select Barangay</option>'; brgy.disabled=true;
+  if(!code){city.disabled=true;return;}
+  const data = await psgcGet(`${PSGC}/provinces/${code}/cities-municipalities`);
+  data.sort((a,b)=>a.name.localeCompare(b.name)).forEach(c=>city.innerHTML+=`<option value="${c.code}">${c.name}</option>`); city.disabled=false;
+}
+async function loadNewBarangays() {
+  const code = document.getElementById('newCity').value;
+  const brgy = document.getElementById('newBarangay');
+  brgy.innerHTML='<option value="">Select Barangay</option>'; if(!code){brgy.disabled=true;return;}
+  const data = await psgcGet(`${PSGC}/cities-municipalities/${code}/barangays`);
+  data.sort((a,b)=>a.name.localeCompare(b.name)).forEach(b=>brgy.innerHTML+=`<option value="${b.code}">${b.name}</option>`); brgy.disabled=false;
+}
+async function saveNewAddress() {
+  const label=document.getElementById('newLabel').value.trim()||'Home', phone=document.getElementById('newPhone').value.trim();
+  const region=document.getElementById('newRegion').options[document.getElementById('newRegion').selectedIndex]?.text;
+  const province=document.getElementById('newProvince').options[document.getElementById('newProvince').selectedIndex]?.text;
+  const city=document.getElementById('newCity').options[document.getElementById('newCity').selectedIndex]?.text;
+  const barangay=document.getElementById('newBarangay').options[document.getElementById('newBarangay').selectedIndex]?.text;
+  const street=document.getElementById('newStreet').value.trim(), zip=document.getElementById('newZip').value.trim();
+  if(!street||!barangay||barangay==='Select Barangay'){showToast('Please complete the address.');return;}
+  const address=`${street}, ${barangay}, ${city}, ${province}, ${region}${zip?' '+zip:''}`;
+  const res=await fetch('/api/addresses/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({label,address,phone})});
+  const data=await res.json(); showToast(data.message||data.error);
+  if(!data.error){hideNewAddrForm();loadAddresses();}
+}
+
+// ── Account ────────────────────────────────────────────────────────────────
+async function updateAccount() {
+  const name = document.getElementById('accName').value.trim();
+  if (!name) { showToast('Name cannot be empty.'); return; }
+  const res  = await fetch('/api/account/update', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name}) });
+  const data = await res.json();
+  showToast(data.message || data.error);
+}
+
+// Event delegation for rate buttons
+document.getElementById('ordersList').addEventListener('click', function(e) {
+  const btn = e.target.closest('.rate-btn');
+  if (btn) openRating(btn.dataset.id, btn.dataset.name);
+});
+
+loadOrders();
+</script>
+{% endblock %}

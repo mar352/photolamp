@@ -1,0 +1,173 @@
+{% extends "admin/base.html" %}
+{% block title %}Chat Inbox — Admin{% endblock %}
+{% block page_title %}Chat Inbox{% endblock %}
+
+{% block content %}
+<div class="inbox-wrap">
+
+  <!-- LEFT: Conversation List -->
+  <div class="inbox-sidebar">
+    <div class="inbox-sidebar-header">
+      <h3><i class="fa-solid fa-comments"></i> Conversations</h3>
+      <span class="inbox-badge" id="unreadCount">0</span>
+    </div>
+    <div class="inbox-search">
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <input type="text" placeholder="Search…" oninput="filterInbox(this.value)" />
+    </div>
+    <div class="inbox-list" id="inboxList">
+      <div class="inbox-empty">
+        <i class="fa-solid fa-inbox"></i>
+        <p>No conversations yet</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: Active Conversation -->
+  <div class="inbox-convo">
+    <!-- Placeholder when nothing selected -->
+    <div class="inbox-placeholder" id="inboxPlaceholder">
+      <i class="fa-solid fa-comment-dots"></i>
+      <h3>Select a conversation</h3>
+      <p>Choose a customer from the left to view and reply to their messages.</p>
+    </div>
+
+    <!-- Conversation view (hidden until selected) -->
+    <div class="inbox-convo-inner" id="inboxConvoInner" style="display:none">
+      <div class="inbox-convo-header" id="convoHeader">
+        <div class="convo-avatar" id="convoAvatar">?</div>
+        <div class="convo-info">
+          <strong id="convoName">—</strong>
+          <span id="convoStatus">Customer</span>
+        </div>
+      </div>
+
+      <div class="inbox-messages" id="inboxMessages"></div>
+
+      <form class="inbox-reply-form" id="replyForm">
+        <input type="text" id="replyInput" placeholder="Type a reply…" autocomplete="off" />
+        <button type="submit">
+          <i class="fa-solid fa-paper-plane"></i>
+        </button>
+      </form>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let activeSession = null;
+let pollInterval  = null;
+let allSessions   = [];
+
+// ── Load inbox ─────────────────────────────────────────────────────────────
+async function loadInbox() {
+  const res  = await fetch('/admin/api/chat/sessions');
+  const data = await res.json();
+  allSessions = data.sessions || [];
+  renderInbox(allSessions);
+}
+
+function renderInbox(sessions) {
+  const list   = document.getElementById('inboxList');
+  const badge  = document.getElementById('unreadCount');
+  const unread = sessions.filter(s => s.unread).length;
+  badge.textContent = unread;
+  badge.style.display = unread ? 'flex' : 'none';
+
+  if (!sessions.length) {
+    list.innerHTML = `<div class="inbox-empty"><i class="fa-solid fa-inbox"></i><p>No conversations yet</p></div>`;
+    return;
+  }
+
+  list.innerHTML = sessions.map(s => `
+    <div class="inbox-item ${s.unread ? 'unread' : ''} ${activeSession === s.id ? 'active' : ''}"
+         onclick="openConvo('${s.id}', '${s.name}')">
+      <div class="inbox-item-avatar">${s.name[0].toUpperCase()}</div>
+      <div class="inbox-item-body">
+        <div class="inbox-item-top">
+          <strong>${s.name}</strong>
+          ${s.unread ? '<span class="unread-pill">New</span>' : ''}
+        </div>
+        <span class="inbox-item-preview">${s.last_message || '…'}</span>
+      </div>
+    </div>`).join('');
+}
+
+function filterInbox(q) {
+  const filtered = allSessions.filter(s =>
+    s.name.toLowerCase().includes(q.toLowerCase()) ||
+    (s.last_message || '').toLowerCase().includes(q.toLowerCase())
+  );
+  renderInbox(filtered);
+}
+
+// ── Open conversation ──────────────────────────────────────────────────────
+async function openConvo(sessionId, name) {
+  activeSession = sessionId;
+
+  document.getElementById('inboxPlaceholder').style.display  = 'none';
+  document.getElementById('inboxConvoInner').style.display   = 'flex';
+  document.getElementById('convoAvatar').textContent         = name[0].toUpperCase();
+  document.getElementById('convoName').textContent           = name;
+  document.getElementById('replyInput').focus();
+
+  await loadMessages();
+  loadInbox();
+
+  clearInterval(pollInterval);
+  pollInterval = setInterval(loadMessages, 5000);
+}
+
+async function loadMessages() {
+  if (!activeSession) return;
+  const res  = await fetch(`/admin/api/chat/messages/${activeSession}`);
+  const data = await res.json();
+  const box  = document.getElementById('inboxMessages');
+  const msgs = data.messages || [];
+
+  if (!msgs.length) {
+    box.innerHTML = `<div class="msgs-empty"><i class="fa-solid fa-comment-slash"></i><p>No messages yet</p></div>`;
+    return;
+  }
+
+  box.innerHTML = msgs.map(m => `
+    <div class="inbox-msg ${m.role === 'admin' ? 'outgoing' : 'incoming'}">
+      <div class="inbox-bubble">${m.text}</div>
+      <div class="inbox-meta">${m.role === 'admin' ? 'You' : m.sender_name} · ${m.time}</div>
+    </div>`).join('');
+  box.scrollTop = box.scrollHeight;
+
+  fetch(`/admin/api/chat/read/${activeSession}`, { method: 'POST' });
+}
+
+// ── Reply ──────────────────────────────────────────────────────────────────
+document.getElementById('replyForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const input = document.getElementById('replyInput');
+  const text  = input.value.trim();
+  if (!text || !activeSession) return;
+  input.value = '';
+
+  // Optimistic
+  const box = document.getElementById('inboxMessages');
+  const div = document.createElement('div');
+  div.className = 'inbox-msg outgoing';
+  div.innerHTML = `<div class="inbox-bubble">${text}</div><div class="inbox-meta">You · just now</div>`;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+
+  await fetch('/admin/api/chat/reply', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ session_id: activeSession, text })
+  });
+  loadInbox();
+});
+
+// Init
+loadInbox();
+setInterval(loadInbox, 10000);
+</script>
+{% endblock %}

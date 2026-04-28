@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Photo Lamp — Light Up Your Memories{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+
+  <!-- Firebase SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+  <script>
+    const firebaseConfig = {
+      apiKey:            "AIzaSyDG24Z3Tn13CrW3NnNJYYL0lpU76WDrBek",
+      authDomain:        "photo-lamp-ecomm.firebaseapp.com",
+      projectId:         "photo-lamp-ecomm",
+      storageBucket:     "photo-lamp-ecomm.firebasestorage.app",
+      messagingSenderId: "809381159979",
+      appId:             "1:809381159979:web:40ead09762c2268599f66e",
+      measurementId:     "G-GH920G7G7G"
+    };
+    firebase.initializeApp(firebaseConfig);
+  </script>
+</head>
+<body>
+
+  <!-- NAV -->
+  <nav class="nav" id="nav">
+    <div class="nav-inner">
+      <a href="{{ url_for('index') }}" class="logo">Photo<span>Lamp</span></a>
+      <ul class="nav-links">
+        <li><a href="{{ url_for('index') }}#products">Shop</a></li>
+        <li><a href="{{ url_for('index') }}#about">About</a></li>
+        <li><a href="{{ url_for('index') }}#testimonials">Reviews</a></li>
+        <li><a href="{{ url_for('index') }}#contact">Contact</a></li>
+      </ul>
+      <div class="nav-actions">
+        <button class="icon-btn" aria-label="Search"><i class="fa-solid fa-magnifying-glass"></i></button>
+        <a href="{{ url_for('cart') }}" class="icon-btn" aria-label="Cart">
+          <i class="fa-solid fa-bag-shopping"></i>
+          <span class="cart-badge" id="cartBadge">{{ session.get('cart', [])|sum(attribute='qty') if session.get('cart') else 0 }}</span>
+        </a>
+        {% if session.get('user') %}
+        <div class="notif-menu" id="notifMenu">
+          <button class="icon-btn" id="notifBtn" aria-label="Notifications">
+            <i class="fa-solid fa-bell"></i>
+            <span class="notif-badge hidden" id="notifBadge">0</span>
+          </button>
+          <div class="notif-dropdown" id="notifDropdown">
+            <div class="notif-header">
+              <strong>Notifications</strong>
+              <button class="mark-all-read" onclick="markAllRead()">Mark all read</button>
+            </div>
+            <div class="notif-list" id="notifList">
+              <div class="notif-empty"><i class="fa-solid fa-bell-slash"></i><p>No notifications yet</p></div>
+            </div>
+          </div>
+        </div>
+        <div class="user-menu" id="userMenu">
+          <button class="user-btn" id="userBtn">
+            <div class="user-avatar">{{ session['user']['name'][0].upper() }}</div>
+            <span class="user-name">{{ session['user']['name'].split()[0] }}</span>
+            <i class="fa-solid fa-chevron-down"></i>
+          </button>
+          <div class="user-dropdown" id="userDropdown">
+            <div class="user-dropdown-header">
+              <strong>{{ session['user']['name'] }}</strong>
+              <span>{{ session['user']['email'] }}</span>
+            </div>
+            <a href="{{ url_for('profile') }}"><i class="fa-solid fa-user"></i> My Profile</a>
+            <a href="{{ url_for('profile') }}"><i class="fa-solid fa-box"></i> My Orders</a>
+            <a href="{{ url_for('profile') }}#addresses"><i class="fa-regular fa-heart"></i> Wishlist</a>
+            <a href="{{ url_for('logout') }}" class="logout-link"><i class="fa-solid fa-right-from-bracket"></i> Log Out</a>
+          </div>
+        </div>
+        {% else %}
+        <button class="btn btn-primary btn-sm" id="openLoginBtn">Log In</button>
+        {% endif %}
+        <button class="hamburger" id="hamburger" aria-label="Menu"><i class="fa-solid fa-bars"></i></button>
+      </div>
+    </div>
+    <div class="mobile-menu" id="mobileMenu">
+      <a href="{{ url_for('index') }}#products">Shop</a>
+      <a href="{{ url_for('index') }}#about">About</a>
+      <a href="{{ url_for('index') }}#testimonials">Reviews</a>
+      <a href="{{ url_for('index') }}#contact">Contact</a>
+      {% if not session.get('user') %}
+      <a href="#" onclick="document.getElementById('openLoginBtn')?.click()">Log In</a>
+      {% endif %}
+    </div>
+  </nav>
+
+  <!-- AUTH MODAL -->
+  <div class="modal-overlay" id="authModal">
+    <div class="modal auth-modal">
+      <button class="modal-close" id="closeAuthBtn"><i class="fa-solid fa-xmark"></i></button>
+      <div class="auth-tabs">
+        <button class="auth-tab active" data-tab="login">Log In</button>
+        <button class="auth-tab" data-tab="register">Sign Up</button>
+      </div>
+
+      <!-- Login Form -->
+      <form class="auth-form" id="loginForm">
+        <div class="auth-logo">Photo<span>Lamp</span></div>
+        <p class="auth-sub">Welcome back ✨</p>
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" id="loginEmail" placeholder="your@email.com" required />
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="loginPassword" placeholder="••••••••" required />
+        </div>
+        <div class="form-row">
+          <label class="checkbox-label"><input type="checkbox" /> Remember me</label>
+          <a href="#" class="forgot-link">Forgot password?</a>
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Log In</button>
+        <p class="auth-switch">Don't have an account? <a href="#" data-tab="register">Sign up</a></p>
+      </form>
+
+      <!-- Register Form -->
+      <form class="auth-form hidden" id="registerForm">
+        <div class="auth-logo">Photo<span>Lamp</span></div>
+        <p class="auth-sub">Create your account 🌟</p>
+        <div class="form-group">
+          <label>Full Name</label>
+          <input type="text" id="regName" placeholder="Your name" required />
+        </div>
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" id="regEmail" placeholder="your@email.com" required />
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="regPassword" placeholder="••••••••" required />
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Create Account</button>
+        <p class="auth-switch">Already have an account? <a href="#" data-tab="login">Log in</a></p>
+      </form>
+    </div>
+  </div>
+
+  {% block content %}{% endblock %}
+
+  <!-- FOOTER -->
+  <footer class="footer" id="contact">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a href="{{ url_for('index') }}" class="logo">Photo<span>Lamp</span></a>
+          <p>Turning your favorite memories into warm, glowing art. Handcrafted with love in Sta. Cruz, Laguna. 📍</p>
+          <div class="social-links">
+            <a href="#" aria-label="Instagram"><i class="fa-brands fa-instagram"></i></a>
+            <a href="#" aria-label="TikTok"><i class="fa-brands fa-tiktok"></i></a>
+            <a href="#" aria-label="Pinterest"><i class="fa-brands fa-pinterest"></i></a>
+            <a href="https://www.facebook.com/ilovephotolamp" target="_blank" aria-label="Facebook"><i class="fa-brands fa-facebook"></i></a>
+          </div>
+        </div>
+        <div class="footer-col">
+          <h4>Shop</h4>
+          <ul>
+            <li><a href="{{ url_for('index') }}#products">All Products</a></li>
+            <li><a href="{{ url_for('product', product_id='classic') }}">Classic Lamps</a></li>
+            <li><a href="{{ url_for('product', product_id='cube') }}">Cube Lamps</a></li>
+            <li><a href="{{ url_for('product', product_id='moon') }}">Moon Lamps</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Help</h4>
+          <ul>
+            <li><a href="{{ url_for('index') }}#how">How It Works</a></li>
+            <li><a href="#">Shipping Info</a></li>
+            <li><a href="#">Returns</a></li>
+            <li><a href="#">FAQ</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Stay in the Loop</h4>
+          <p>Get exclusive deals and new arrivals straight to your inbox.</p>
+          <form class="newsletter-form" id="newsletterForm">
+            <input type="email" placeholder="your@email.com" required />
+            <button type="submit" class="btn btn-primary btn-sm">Subscribe</button>
+          </form>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <p>© 2026 PhotoLamp. All rights reserved.</p>
+        <div class="footer-legal">
+          <a href="#">Privacy Policy</a>
+          <a href="#">Terms of Service</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- CHAT WIDGET -->
+  <div class="chat-widget" id="chatWidget">
+    <div class="chat-window" id="chatWindow">
+
+      <!-- Header -->
+      <div class="chat-header">
+        <div class="chat-header-info">
+          <div class="chat-avatar"><i class="fa-solid fa-lightbulb"></i></div>
+          <div>
+            <strong id="chatHeaderName">Lumie</strong>
+            <span class="chat-status"><span class="status-dot"></span>Online</span>
+          </div>
+        </div>
+        <button class="chat-close" id="chatClose" aria-label="Close chat"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <!-- Tabs -->
+      <div class="chat-tabs">
+        <button class="chat-tab active" data-tab="bot" onclick="switchChatTab('bot')">
+          <i class="fa-solid fa-robot"></i> Bot
+        </button>
+        {% if session.get('user') %}
+        <button class="chat-tab" data-tab="admin" onclick="switchChatTab('admin')">
+          <i class="fa-solid fa-headset"></i> Admin
+          <span class="chat-tab-badge hidden" id="adminUnreadBadge">0</span>
+        </button>
+        {% endif %}
+      </div>
+
+      <!-- Bot Tab -->
+      <div class="chat-tab-panel active" id="tabBot">
+        <div class="chat-messages" id="chatMessages">
+          <div class="chat-msg bot">
+            <div class="msg-bubble">Hey! 👋 I'm Lumie, your Photo Lamp assistant. How can I help you today?</div>
+            <div class="msg-suggestions">
+              <button onclick="sendSuggestion('What lamps do you sell?')">Our products</button>
+              <button onclick="sendSuggestion('How does shipping work?')">Shipping</button>
+              <button onclick="sendSuggestion('How do I customize a lamp?')">Customize</button>
+            </div>
+          </div>
+        </div>
+        <form class="chat-input-row" id="chatForm">
+          <input type="text" id="chatInput" placeholder="Ask me anything…" autocomplete="off" />
+          <button type="submit" aria-label="Send"><i class="fa-solid fa-paper-plane"></i></button>
+        </form>
+      </div>
+
+      <!-- Admin Tab -->
+      {% if session.get('user') %}
+      <div class="chat-tab-panel" id="tabAdmin">
+        <div class="chat-messages" id="adminMessages">
+          <div class="admin-chat-notice">
+            <i class="fa-solid fa-headset"></i>
+            <p>Chat directly with our admin team. We typically reply within a few hours.</p>
+          </div>
+        </div>
+        <form class="chat-input-row" id="adminChatForm">
+          <input type="text" id="adminChatInput" placeholder="Message admin…" autocomplete="off" />
+          <button type="submit" aria-label="Send"><i class="fa-solid fa-paper-plane"></i></button>
+        </form>
+      </div>
+      {% endif %}
+
+    </div>
+    <button class="chat-fab" id="chatFab" aria-label="Open chat">
+      <i class="fa-solid fa-comment-dots" id="chatFabIcon"></i>
+      <span class="chat-fab-badge" id="chatFabBadge">1</span>
+    </button>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

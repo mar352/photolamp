@@ -1,0 +1,46 @@
+{% extends "admin/base.html" %}
+{% block title %}Users — Admin{% endblock %}
+{% block page_title %}Users{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <h3>All Users</h3>
+    <input type="text" id="userSearch" placeholder="Search…" oninput="filterUsers()" />
+  </div>
+  <div class="table-wrap">
+    <table class="admin-table" id="usersTable">
+      <thead>
+        <tr><th>Name</th><th>Email</th><th>Role</th><th>UID</th></tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr data-name="{{ u.name|lower }} {{ u.email|lower }}">
+          <td><strong>{{ u.name }}</strong></td>
+          <td>{{ u.email }}</td>
+          <td>
+            <span class="status-badge {% if u.role == 'admin' %}processing{% else %}completed{% endif %}">
+              {{ u.role|default('customer')|title }}
+            </span>
+          </td>
+          <td><code class="uid-code">{{ u.uid[:16] }}…</code></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" class="empty-cell">No users found</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function filterUsers() {
+  const q = document.getElementById('userSearch').value.toLowerCase();
+  document.querySelectorAll('#usersTable tbody tr[data-name]').forEach(row => {
+    row.style.display = row.dataset.name.includes(q) ? '' : 'none';
+  });
+}
+</script>
+{% endblock %}

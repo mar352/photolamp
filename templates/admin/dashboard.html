@@ -1,0 +1,130 @@
+{% extends "admin/base.html" %}
+{% block title %}Dashboard — Admin{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+
+<!-- STAT CARDS -->
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-icon blue"><i class="fa-solid fa-inbox"></i></div>
+    <div class="stat-info">
+      <span class="stat-label">Total Orders</span>
+      <strong class="stat-value" id="statTotal">{{ stats.total }}</strong>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon orange"><i class="fa-solid fa-hourglass-half"></i></div>
+    <div class="stat-info">
+      <span class="stat-label">In Queue</span>
+      <strong class="stat-value" id="statQueued">{{ stats.queued }}</strong>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon purple"><i class="fa-solid fa-gears"></i></div>
+    <div class="stat-info">
+      <span class="stat-label">Processing</span>
+      <strong class="stat-value" id="statProcessing">{{ stats.processing }}</strong>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon green"><i class="fa-solid fa-circle-check"></i></div>
+    <div class="stat-info">
+      <span class="stat-label">Completed</span>
+      <strong class="stat-value" id="statCompleted">{{ stats.completed }}</strong>
+    </div>
+  </div>
+</div>
+
+<!-- NOW SERVING + RECENT -->
+<div class="dash-grid">
+
+  <!-- Now Serving -->
+  <div class="card now-serving-card">
+    <div class="card-header">
+      <h3><i class="fa-solid fa-bolt"></i> Now Serving</h3>
+      <a href="{{ url_for('admin_queue') }}" class="card-link">View Queue →</a>
+    </div>
+    {% if current_order %}
+    <div class="now-serving-body">
+      <div class="queue-number-big">#{{ "%03d"|format(current_order.queue_number) }}</div>
+      <div class="now-serving-info">
+        <strong>{{ current_order.customer_name }}</strong>
+        <span>{{ current_order.product_name }}</span>
+        <span class="status-badge processing">Processing</span>
+      </div>
+    </div>
+    {% else %}
+    <div class="empty-state"><i class="fa-solid fa-mug-hot"></i><p>No order being processed</p></div>
+    {% endif %}
+  </div>
+
+  <!-- Queue Preview -->
+  <div class="card">
+    <div class="card-header">
+      <h3><i class="fa-solid fa-list-ol"></i> Up Next</h3>
+      <a href="{{ url_for('admin_queue') }}" class="card-link">Manage →</a>
+    </div>
+    <div class="queue-preview-list" id="queuePreview">
+      {% for o in queue_preview %}
+      <div class="queue-preview-item">
+        <span class="qnum">#{{ "%03d"|format(o.queue_number) }}</span>
+        <div class="qinfo">
+          <strong>{{ o.customer_name }}</strong>
+          <span>{{ o.product_name }}</span>
+        </div>
+        <span class="status-badge {{ o.status }}">{{ o.status|title }}</span>
+      </div>
+      {% else %}
+      <div class="empty-state"><i class="fa-solid fa-check-double"></i><p>Queue is empty</p></div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Recent Activity -->
+  <div class="card recent-card">
+    <div class="card-header"><h3><i class="fa-solid fa-clock-rotate-left"></i> Recent Activity</h3></div>
+    <div class="activity-list">
+      {% for a in recent_activity %}
+      <div class="activity-item">
+        <div class="activity-dot {{ a.type }}"></div>
+        <div class="activity-text">
+          <strong>{{ a.message }}</strong>
+          <span>{{ a.time }}</span>
+        </div>
+      </div>
+      {% else %}
+      <div class="empty-state"><p>No recent activity</p></div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Daily Summary -->
+  <div class="card">
+    <div class="card-header"><h3><i class="fa-solid fa-chart-simple"></i> Today's Summary</h3></div>
+    <div class="summary-bars">
+      <div class="bar-row">
+        <span>Pending</span>
+        <div class="bar-track"><div class="bar-fill orange" style="width:{{ (stats.queued / [stats.total,1]|max * 100)|int }}%"></div></div>
+        <span>{{ stats.queued }}</span>
+      </div>
+      <div class="bar-row">
+        <span>Processing</span>
+        <div class="bar-track"><div class="bar-fill purple" style="width:{{ (stats.processing / [stats.total,1]|max * 100)|int }}%"></div></div>
+        <span>{{ stats.processing }}</span>
+      </div>
+      <div class="bar-row">
+        <span>Completed</span>
+        <div class="bar-track"><div class="bar-fill green" style="width:{{ (stats.completed / [stats.total,1]|max * 100)|int }}%"></div></div>
+        <span>{{ stats.completed }}</span>
+      </div>
+      <div class="bar-row">
+        <span>Shipped</span>
+        <div class="bar-track"><div class="bar-fill blue" style="width:{{ (stats.shipped / [stats.total,1]|max * 100)|int }}%"></div></div>
+        <span>{{ stats.shipped }}</span>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

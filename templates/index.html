@@ -1,0 +1,187 @@
+{% extends "base.html" %}
+{% block title %}Photo Lamp — Light Up Your Memories{% endblock %}
+
+{% block content %}
+
+  <!-- HERO -->
+  <section class="hero" id="hero">
+    <div class="hero-content">
+      <p class="hero-eyebrow">Personalized Lighting · Sta. Cruz, Laguna</p>
+      <h1 class="hero-title">Light Up<br /><em>Your Memories</em></h1>
+      <p class="hero-sub">Turn your favorite photo into a warm, glowing lamp. The perfect gift for every moment that matters.</p>
+      <div class="hero-cta">
+        <a href="#products" class="btn btn-primary">Shop Now</a>
+        <a href="#about" class="btn btn-ghost">Our Story</a>
+      </div>
+      <div class="hero-stats">
+        <div class="stat"><strong>12k+</strong><span>Happy Customers</span></div>
+        <div class="stat-divider"></div>
+        <div class="stat"><strong>4.9★</strong><span>Average Rating</span></div>
+        <div class="stat-divider"></div>
+        <div class="stat"><strong>48h</strong><span>Fast Delivery</span></div>
+      </div>
+    </div>
+    <div class="hero-visual">
+      <div class="hero-img-wrap">
+        <div class="hero-glow"></div>
+        <img src="{{ url_for('static', filename='hero-lamp.jpg') }}" alt="Photo Lamp glowing warmly" class="hero-img" />
+
+      </div>
+    </div>
+  </section>
+
+  <!-- MARQUEE -->
+  <div class="marquee-wrap">
+    <div class="marquee-track">
+      {% for _ in range(2) %}
+      <span>Personalized Gifts</span><span class="dot">·</span>
+      <span>Custom Photo Lamps</span><span class="dot">·</span>
+      <span>Warm Ambient Light</span><span class="dot">·</span>
+      <span>Perfect for Any Room</span><span class="dot">·</span>
+      <span>Unique Keepsakes</span><span class="dot">·</span>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- FEATURED PRODUCTS -->
+  <section class="section" id="products">
+    <div class="container">
+      <div class="section-header">
+        <p class="section-eyebrow">Our Collection</p>
+        <h2 class="section-title">Crafted with Light &amp; Love</h2>
+        <p class="section-sub">Each lamp is handcrafted to order, using your photo to create a one-of-a-kind piece.</p>
+      </div>
+      <div class="products-grid">
+        {% for p in products %}
+        <a href="{{ url_for('product', product_id=p.id) }}" class="product-card">
+          <div class="product-img-wrap">
+            <img src="{{ url_for('static', filename=p.image) }}" alt="{{ p.name }}" />
+            <div class="product-overlay"><span class="btn btn-primary btn-sm">Customize</span></div>
+            {% if p.tag %}<span class="product-tag {{ p.tag_type }}">{{ p.tag }}</span>{% endif %}
+          </div>
+          <div class="product-info">
+            <h3>{{ p.name }}</h3>
+            <p>{{ p.tagline }}</p>
+            <div class="product-footer">
+              <span class="price">₱{{ "{:,}".format(p.price) }}</span>
+              {% if p.old_price %}
+              <span class="price-old">₱{{ "{:,}".format(p.old_price) }}</span>
+              {% endif %}
+              <div class="stars">{{ "★" * p.stars }}{{ "☆" * (5 - p.stars) }}</div>
+            </div>
+          </div>
+        </a>
+        {% endfor %}
+      </div>
+      <div class="center-cta">
+        <a href="#products" class="btn btn-outline">View All Products</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- HOW IT WORKS -->
+  <section class="section section-alt" id="how">
+    <div class="container">
+      <div class="section-header">
+        <p class="section-eyebrow">Simple Process</p>
+        <h2 class="section-title">How It Works</h2>
+      </div>
+      <div class="steps-grid">
+        <div class="step">
+          <div class="step-icon"><i class="fa-solid fa-image"></i></div>
+          <div class="step-num">01</div>
+          <h3>Upload Your Photo</h3>
+          <p>Choose any photo — a portrait, a landscape, a special moment.</p>
+        </div>
+        <div class="step-arrow"><i class="fa-solid fa-arrow-right"></i></div>
+        <div class="step">
+          <div class="step-icon"><i class="fa-solid fa-sliders"></i></div>
+          <div class="step-num">02</div>
+          <h3>Customize It</h3>
+          <p>Pick your size, shape, and light color to match your space.</p>
+        </div>
+        <div class="step-arrow"><i class="fa-solid fa-arrow-right"></i></div>
+        <div class="step">
+          <div class="step-icon"><i class="fa-solid fa-box-open"></i></div>
+          <div class="step-num">03</div>
+          <h3>We Craft &amp; Ship</h3>
+          <p>Handcrafted with care and delivered to your door in 48 hours.</p>
+        </div>
+        <div class="step-arrow"><i class="fa-solid fa-arrow-right"></i></div>
+        <div class="step">
+          <div class="step-icon"><i class="fa-solid fa-lightbulb"></i></div>
+          <div class="step-num">04</div>
+          <h3>Light Up &amp; Enjoy</h3>
+          <p>Plug in, switch on, and relive your favorite memory every day.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ABOUT -->
+  <section class="section" id="about">
+    <div class="container">
+      <div class="about-grid">
+        <div class="about-visual">
+          <div class="about-img-stack">
+            <img src="{{ url_for('static', filename='logo.jpg') }}" alt="Photo Lamp" class="about-img-main" />
+          </div>
+        </div>
+        <div class="about-content">
+          <p class="section-eyebrow">Our Story · Sta. Cruz, Laguna</p>
+          <h2 class="section-title">More Than Just a Lamp</h2>
+          <p class="about-text">We believe the best gifts aren't bought — they're felt. Photo Lamp was born from a simple idea: what if you could hold a memory in your hands and let it glow?</p>
+          <p class="about-text">Every lamp we create is a story. A wedding day. A first birthday. A late-night laugh with your best friend. We turn those moments into warm, ambient light that fills your room and your heart.</p>
+          <div class="about-values">
+            <div class="value"><i class="fa-solid fa-heart"></i><div><strong>Made with Emotion</strong><p>Every order is personal to us</p></div></div>
+            <div class="value"><i class="fa-solid fa-leaf"></i><div><strong>Eco-Friendly Materials</strong><p>Sustainable, guilt-free gifting</p></div></div>
+            <div class="value"><i class="fa-solid fa-hands-holding-heart"></i><div><strong>Handcrafted Quality</strong><p>Each piece made with care</p></div></div>
+          </div>
+          <a href="#products" class="btn btn-primary">Create Your Lamp</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TESTIMONIALS -->
+  <section class="section section-alt" id="testimonials">
+    <div class="container">
+      <div class="section-header">
+        <p class="section-eyebrow">Customer Love</p>
+        <h2 class="section-title">Stories That Glow</h2>
+        <p class="section-sub">Real words from real people who turned their memories into light.</p>
+      </div>
+      <div class="testimonials-grid">
+        {% for t in testimonials %}
+        <div class="testimonial-card {{ 'featured' if t.featured }}">
+          <div class="quote-icon"><i class="fa-solid fa-quote-left"></i></div>
+          <p>"{{ t.text }}"</p>
+          <div class="testimonial-author">
+            <img src="{{ t.avatar }}" alt="{{ t.name }}" />
+            <div><strong>{{ t.name }}</strong><span>{{ t.location }}</span></div>
+            <div class="t-stars">{{ "★" * t.stars }}</div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <!-- GIFT BANNER -->
+  <section class="gift-banner">
+    <div class="container">
+      <div class="gift-inner">
+        <div class="gift-text">
+          <p class="section-eyebrow">Perfect Gift Idea</p>
+          <h2>Give the Gift of Light &amp; Memory</h2>
+          <p>Birthdays, anniversaries, weddings, or just because — a Photo Lamp is always the right choice.</p>
+          <a href="#products" class="btn btn-primary">Shop Gift Ideas</a>
+        </div>
+        <div class="gift-visual">
+          <img src="https://images.unsplash.com/photo-1513475382585-d06e58bcb0e0?w=500&q=80" alt="Gift lamp" />
+        </div>
+      </div>
+    </div>
+  </section>
+
+{% endblock %}
